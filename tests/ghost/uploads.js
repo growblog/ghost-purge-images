@@ -45,10 +45,58 @@ describe('lib/ghost/uploads', () => {
 			  expect(output[0]).to.have.property('path');
 			  expect(output[0]).to.have.property('size');
 				output.map((item) => {
-					expect(item.path.includes('images/size')).eq(false);
+					expect(item.path.includes(`${path.sep}size${path.sep}`)).eq(false);
 				});
 		  }
 	  });
+
+    it('includes size variants when includeSizeVariants is true', async () => {
+      const output = await Uploads.list(['tests/ghost/images'], [], {
+        includeSizeVariants: true
+      });
+      expect(output.some((item) => item.path.endsWith(`${path.sep}generated1.jpg`))).to.equal(true);
+      expect(output.some((item) => item.urlPath === '/content/images/size/w1000/generated1.jpg')).to.equal(true);
+    });
+
+    it('combines includeSizeVariants with exclude-ext', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghost-purge-'));
+      const images = path.join(dir, 'images');
+      fs.mkdirSync(path.join(images, 'size', 'w600'), { recursive: true });
+      fs.writeFileSync(path.join(images, 'a.jpg'), 'a');
+      fs.writeFileSync(path.join(images, 'b.webp'), 'b');
+      fs.writeFileSync(path.join(images, 'size', 'w600', 'a.jpg'), 'sa');
+      fs.writeFileSync(path.join(images, 'size', 'w600', 'b.webp'), 'sb');
+      try {
+        const output = await Uploads.list([images], 'webp', { includeSizeVariants: true });
+        const urlPaths = output.map((item) => item.urlPath).sort();
+        expect(urlPaths).to.deep.equal([
+          '/content/images/a.jpg',
+          '/content/images/size/w600/a.jpg'
+        ]);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('detects size variants relative to a custom images root', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghost-purge-'));
+      const images = path.join(dir, 'uploads');
+      fs.mkdirSync(path.join(images, 'size', 'w600', '2024'), { recursive: true });
+      fs.writeFileSync(path.join(images, 'photo.jpg'), 'a');
+      fs.writeFileSync(path.join(images, 'size', 'w600', '2024', 'photo.jpg'), 'b');
+      try {
+        expect(Uploads.isGeneratedImageSize(
+          path.join(images, 'size', 'w600', '2024', 'photo.jpg'),
+          images
+        )).to.equal(true);
+        const without = await Uploads.list([images], [], { includeSizeVariants: false });
+        const withSize = await Uploads.list([images], [], { includeSizeVariants: true });
+        expect(without.some((item) => item.path.includes(`${path.sep}size${path.sep}`))).to.equal(false);
+        expect(withSize.some((item) => item.urlPath === '/content/images/size/w600/2024/photo.jpg')).to.equal(true);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
 
 	  it('should exclude the .webp files', async () => {
 		  let error;

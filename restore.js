@@ -28,7 +28,9 @@ async function run(options = {}) {
     const outcome = await core.restore({
       from: archiveDir,
       backupPath: options.backupPath,
-      quarantinePath: options.quarantinePath
+      quarantinePath: options.quarantinePath,
+      force: Boolean(options.force || argv.force),
+      destinationRoots: options.destinationRoots
     });
     console.log(`⏱  Completed in ${(Date.now() - startTime) / 1000}s`);
     failed = Boolean(outcome && outcome.failed);

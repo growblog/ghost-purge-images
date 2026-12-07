@@ -11,7 +11,7 @@ function printHelp() {
   ghost-purge-images display
   ghost-purge-images backup [--yes]
   ghost-purge-images quarantine [--yes]
-  ghost-purge-images restore [--from=DIR] [--yes]
+  ghost-purge-images restore [--from=DIR] [--force] [--yes]
   ghost-purge-images purge [--yes]
   ghost-purge-images --help
 
@@ -29,10 +29,12 @@ Flags:
   --media-path        Defaults to content/media
   --themes-path       Defaults to content/themes
   --exclude-ext       Comma-separated extensions to keep
+  --include-size-variants  Also include unused files under images/size/ (#42)
   --fix-permissions   sudo rm only the unused files inside the upload folders
   --backup-path       Parent folder for backup archives (default content/ghost-purge-backup)
   --quarantine-path   Parent folder for quarantine archives (default content/ghost-purge-quarantine)
   --from              Archive folder to restore (defaults to the latest backup or quarantine)
+  --force             Allow restore to overwrite files that already exist
 
 Commands:
   display      List unused uploads without changing files

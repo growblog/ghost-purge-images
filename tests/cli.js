@@ -140,6 +140,8 @@ describe('cli', () => {
       expect(text).to.include('restore');
       expect(text).to.include('--backup-path');
       expect(text).to.include('--from');
+      expect(text).to.include('--force');
+      expect(text).to.include('--include-size-variants');
     });
   });
 

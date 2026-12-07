@@ -11,7 +11,7 @@ describe('package metadata', () => {
     expect(pkg.preferGlobal).to.equal(undefined);
   });
 
-  it('is version 4.2.0', () => {
-    expect(pkg.version).to.equal('4.2.0');
+  it('is version 4.4.0', () => {
+    expect(pkg.version).to.equal('4.4.0');
   });
 });

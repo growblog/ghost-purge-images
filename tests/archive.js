@@ -42,6 +42,7 @@ describe('lib/archive', () => {
     const outcome = await archive.restoreFiles({
       backupPath: backups,
       quarantinePath: path.join(dir, 'unused-quarantine'),
+      destinationRoots: [images],
       copyFile: async(from, to) => {
         fs.mkdirSync(path.dirname(to), { recursive: true });
         fs.copyFileSync(from, to);
@@ -79,5 +80,80 @@ describe('lib/archive', () => {
       quarantinePath: path.join(dir, 'missing')
     })).to.equal(path.resolve(newer));
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('refuses restore destinations outside upload roots', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghost-purge-'));
+    const images = path.join(dir, 'images');
+    const outside = path.join(dir, 'outside.jpg');
+    const archiveDir = path.join(dir, 'archive');
+    fs.mkdirSync(images);
+    fs.mkdirSync(archiveDir);
+    fs.writeFileSync(path.join(archiveDir, 'outside.jpg'), 'x');
+    archive.writeManifest(archiveDir, archive.buildManifest('quarantine', [{
+      source: outside,
+      storedAs: 'outside.jpg',
+      size: 1
+    }]));
+
+    const outcome = await archive.restoreFiles({
+      from: archiveDir,
+      destinationRoots: [images],
+      copyFile: async() => {
+        throw new Error('should not copy');
+      }
+    });
+
+    expect(outcome.restored).to.have.length(0);
+    expect(outcome.errors).to.have.length(1);
+    expect(outcome.errors[0].err.code).to.equal('EPERM');
+    expect(fs.existsSync(outside)).to.equal(false);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('refuses to overwrite an existing file unless force is set', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghost-purge-'));
+    const images = path.join(dir, 'images');
+    const source = path.join(images, 'keep.jpg');
+    const archiveDir = path.join(dir, 'archive');
+    fs.mkdirSync(images);
+    fs.mkdirSync(archiveDir);
+    fs.writeFileSync(source, 'original');
+    fs.mkdirSync(path.join(archiveDir, 'images'), { recursive: true });
+    fs.writeFileSync(path.join(archiveDir, 'images', 'keep.jpg'), 'archived');
+    archive.writeManifest(archiveDir, archive.buildManifest('backup', [{
+      source,
+      storedAs: 'images/keep.jpg',
+      size: 8
+    }]));
+
+    const blocked = await archive.restoreFiles({
+      from: archiveDir,
+      destinationRoots: [images],
+      copyFile: async() => {
+        throw new Error('should not copy');
+      }
+    });
+    expect(blocked.errors).to.have.length(1);
+    expect(blocked.errors[0].err.code).to.equal('EEXIST');
+    expect(fs.readFileSync(source, 'utf8')).to.equal('original');
+
+    const forced = await archive.restoreFiles({
+      from: archiveDir,
+      destinationRoots: [images],
+      force: true,
+      copyFile: async(from, to) => {
+        fs.copyFileSync(from, to);
+      }
+    });
+    expect(forced.errors).to.have.length(0);
+    expect(fs.readFileSync(source, 'utf8')).to.equal('archived');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('rejects storedAs paths that escape the archive', async () => {
+    expect(() => archive.assertSafeStoredAs('../escape.jpg')).to.throw(/Unsafe archive path/);
+    expect(() => archive.assertSafeStoredAs('/abs.jpg')).to.throw(/Unsafe archive path/);
+    expect(() => archive.resolveStoredFile('/tmp/archive', 'ok/../evil.jpg')).to.throw(/Unsafe archive path/);
   });
 });

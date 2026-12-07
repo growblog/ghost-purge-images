@@ -4,11 +4,16 @@ const Authors = require('../../lib/ghost/authors');
 const Tags = require('../../lib/ghost/tags');
 const Settings = require('../../lib/ghost/settings');
 const core = require('../../lib/core');
-const { collectReferences } = require('../../lib/ghost/references');
+const {
+  collectReferences,
+  isReferenced,
+  originalPathFromSizeVariant,
+  publicPaths
+} = require('../../lib/ghost/references');
 const { blogContent } = require('../support/blogContent');
 
-function upload(filePath) {
-  return { path: filePath, size: 1 };
+function upload(filePath, urlPath) {
+  return { path: filePath, size: 1, urlPath };
 }
 
 describe('public path matching', () => {
@@ -162,5 +167,83 @@ describe('public path matching', () => {
   it('keeps a comma inside an unquoted css url', () => {
     const references = collectReferences('url(/content/images/a,b.jpg)');
     expect(references.has('/content/images/a,b.jpg')).to.equal(true);
+  });
+
+  it('maps Ghost size variant URLs back to the original image path', () => {
+    expect(originalPathFromSizeVariant('/content/images/size/w600/2024/01/a.jpg'))
+      .to.equal('/content/images/2024/01/a.jpg');
+    expect(originalPathFromSizeVariant('/content/images/size/w300h200/2024/01/a.jpg'))
+      .to.equal('/content/images/2024/01/a.jpg');
+    expect(originalPathFromSizeVariant('/content/images/size/h2000/2024/01/a.jpg'))
+      .to.equal('/content/images/2024/01/a.jpg');
+    expect(originalPathFromSizeVariant('/content/images/size/w800/format/avif/2023/02/image.jpg'))
+      .to.equal('/content/images/2023/02/image.jpg');
+    expect(originalPathFromSizeVariant('/content/images/2024/01/a.jpg')).to.equal(null);
+  });
+
+  it('treats a size variant as used when its original is referenced', () => {
+    const variant = upload(
+      '/var/www/ghost/content/images/size/w600/2024/01/photo.jpg',
+      '/content/images/size/w600/2024/01/photo.jpg'
+    );
+    expect(publicPaths(variant)).to.deep.equal([
+      '/content/images/size/w600/2024/01/photo.jpg',
+      '/content/images/2024/01/photo.jpg'
+    ]);
+    const references = collectReferences(
+      'https://blog.example/content/images/2024/01/photo.jpg'
+    );
+    expect(isReferenced(variant, references)).to.equal(true);
+  });
+
+  it('lists unused size variants when the original is not referenced', () => {
+    const original = upload(
+      '/var/www/ghost/content/images/2024/01/orphan.jpg',
+      '/content/images/2024/01/orphan.jpg'
+    );
+    const variant = upload(
+      '/var/www/ghost/content/images/size/w1000/2024/01/orphan.jpg',
+      '/content/images/size/w1000/2024/01/orphan.jpg'
+    );
+    const kept = upload(
+      '/var/www/ghost/content/images/size/w600/2024/01/used.jpg',
+      '/content/images/size/w600/2024/01/used.jpg'
+    );
+    const result = core.filterUnused({
+      uploads: [original, variant, kept],
+      content: blogContent({
+        posts: [{
+          feature_image: 'https://blog.example/content/images/2024/01/used.jpg'
+        }]
+      })
+    });
+    expect(result.list.map((item) => item.urlPath)).to.deep.equal([
+      '/content/images/2024/01/orphan.jpg',
+      '/content/images/size/w1000/2024/01/orphan.jpg'
+    ]);
+    expect(result.totalSpace).to.equal(2);
+  });
+
+  it('keeps the original when content only references a size variant URL', () => {
+    const original = upload(
+      '/var/www/ghost/content/images/2024/01/photo.jpg',
+      '/content/images/2024/01/photo.jpg'
+    );
+    const references = collectReferences(
+      '<img srcset="/content/images/size/w600/2024/01/photo.jpg 600w">'
+    );
+    expect(references.has('/content/images/size/w600/2024/01/photo.jpg')).to.equal(true);
+    expect(references.has('/content/images/2024/01/photo.jpg')).to.equal(true);
+    expect(isReferenced(original, references)).to.equal(true);
+
+    const result = core.filterUnused({
+      uploads: [original],
+      content: blogContent({
+        posts: [{
+          html: '<img srcset="/content/images/size/w800/format/webp/2024/01/photo.jpg 800w">'
+        }]
+      })
+    });
+    expect(result.list).to.deep.equal([]);
   });
 });

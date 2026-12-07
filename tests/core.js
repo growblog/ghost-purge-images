@@ -441,10 +441,72 @@ describe('lib/core', () => {
         expect(fs.existsSync(orphan)).to.equal(false);
         expect(fs.existsSync(path.join(quarantined.archiveDir, 'images', 'orphan.jpg'))).to.equal(true);
 
-        const restored = await restoreQuietly({ from: quarantined.archiveDir });
+        const restored = await restoreQuietly({
+          from: quarantined.archiveDir,
+          destinationRoots: [root]
+        });
         expect(restored.failed).to.equal(false);
         expect(fs.readFileSync(orphan, 'utf8')).to.equal('orphan');
       } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('keeps a restorable manifest after each quarantined file', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ghost-purge-'));
+      const images = path.join(dir, 'images');
+      const quarantines = path.join(dir, 'quarantine');
+      const first = path.join(images, 'first.jpg');
+      const second = path.join(images, 'second.jpg');
+      fs.mkdirSync(images);
+      fs.writeFileSync(first, 'one');
+      fs.writeFileSync(second, 'two');
+      const root = await fs.promises.realpath(images);
+      const originalRemove = uploads.remove;
+      let removals = 0;
+      uploads.remove = async(file, options) => {
+        removals += 1;
+        if (removals === 2) {
+          throw new Error('simulated interrupt after first file');
+        }
+        return originalRemove(file, options);
+      };
+      try {
+        const outcome = await quarantineQuietly({
+          list: [
+            { path: first, size: 3 },
+            { path: second, size: 3 }
+          ],
+          roots: [root],
+          totalUploads: 2,
+          totalSpace: 6,
+          incomplete: []
+        }, { quarantinePath: quarantines });
+        expect(outcome.failed).to.equal(true);
+        expect(fs.existsSync(first)).to.equal(false);
+        expect(fs.existsSync(second)).to.equal(true);
+        const manifest = JSON.parse(fs.readFileSync(
+          path.join(outcome.archiveDir, 'manifest.json'),
+          'utf8'
+        ));
+        expect(manifest.files.map((file) => path.basename(file.source))).to.deep.equal([
+          'first.jpg',
+          'second.jpg'
+        ]);
+        expect(fs.existsSync(path.join(outcome.archiveDir, 'images', 'first.jpg'))).to.equal(true);
+        expect(fs.existsSync(path.join(outcome.archiveDir, 'images', 'second.jpg'))).to.equal(true);
+
+        fs.unlinkSync(second);
+        const restored = await restoreQuietly({
+          from: outcome.archiveDir,
+          destinationRoots: [root],
+          force: true
+        });
+        expect(restored.failed).to.equal(false);
+        expect(fs.readFileSync(first, 'utf8')).to.equal('one');
+        expect(fs.readFileSync(second, 'utf8')).to.equal('two');
+      } finally {
+        uploads.remove = originalRemove;
         fs.rmSync(dir, { recursive: true, force: true });
       }
     });
