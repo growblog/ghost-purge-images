@@ -1,5 +1,18 @@
 # 📋 Changelog
 
+## 4.4.0
+
+- Make `quarantine` crash-safe: copy into the archive, write `manifest.json` after each file, then remove the original
+- Harden `restore`: only write under upload folders, reject path traversal in `storedAs`, and refuse silent overwrites unless `--force`
+- Treat size-variant URLs in content as references to the original upload
+- Add Node.js 26 to CI
+
+## 4.3.0
+
+- Add `--include-size-variants` to clean unused files under `images/size/` ([#42](https://github.com/growblog/ghost-purge-images/issues/42))
+- Keep size variants when the original image is still in use
+- Document default vs flag (more disk space when the flag is on)
+
 ## 4.2.0
 
 - Add `backup` to copy unused uploads into a timestamped archive with `manifest.json`

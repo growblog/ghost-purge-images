@@ -14,7 +14,7 @@ Which Ghost version are you running?
 | `<= 2.15.x`   | `2.0.3`                    | `npm install -g ghost-purge-images@2.0.3` |
 | `0.7.2 - 1.x` | `1.0.0`                    | `npm install -g ghost-purge-images@1.0.0` |
 
-## ✨ Update to the last version
+## ✨ Update to the latest version
 
 In your blog server, login via ssh and run:
 
@@ -45,7 +45,7 @@ ghost-purge-images purge --yes
 - Theme templates in `content/themes` are read from disk. If that folder is missing or unreadable, destructive commands change nothing.
 - If newsletters, themes, theme files, custom theme settings, snippets, admin settings, users or tags cannot be read, destructive commands change nothing.
 - A missing `content/media` folder is skipped. Images in `content/images` are still checked.
-- Generated responsive files under `content/images/size/` are **not** listed or removed (same as since 3.2.4). Ghost can recreate them when needed.
+- By default `content/images/size/` is skipped, so less disk space is freed. Use `--include-size-variants` to clean unused files there too (Ghost recreates them if needed).
 
 ## 🔑 Keys
 
@@ -123,7 +123,7 @@ ghost-purge-images backup --yes
 
 ### `quarantine`
 
-Move unused uploads into a timestamped archive instead of deleting them ([#21](https://github.com/growblog/ghost-purge-images/issues/21)). Ghost stops serving those files, but you can bring them back with `restore`.
+Move unused uploads into a timestamped archive instead of deleting them ([#21](https://github.com/growblog/ghost-purge-images/issues/21)). Ghost stops serving those files, but you can bring them back with `restore`. Each file is copied into the archive and recorded in `manifest.json` before the original is removed, so an interrupted run stays restorable.
 
 Default parent folder: `content/ghost-purge-quarantine`
 
@@ -139,11 +139,12 @@ Copy files from a previous `backup` or `quarantine` archive back to their origin
 
 - Pass `--from` to restore a specific archive folder (the one that contains `manifest.json`).
 - Without `--from`, the newest archive under the default backup or quarantine parent folders is used.
+- Restore only writes under `--images-path` / `--media-path`. Existing files are left alone unless you pass `--force`.
 
 ```sh
 ghost-purge-images restore
 ghost-purge-images restore --from=content/ghost-purge-quarantine/2026-11-12T12-00-00-000Z
-ghost-purge-images restore --yes
+ghost-purge-images restore --force --yes
 ```
 
 ### `purge`
@@ -244,6 +245,19 @@ Each run creates a new timestamped folder under that parent.
 You can exclude one or more file extensions. Examples:
   - Excluding `.webp` files, adding the optional param `... --exclude-ext=webp`
   - Excluding `.jpg` and `.gif` files (add a comma), adding the optional param `... --exclude-ext=jpg,gif`
+
+- ### `include-size-variants`
+
+💡 **Off by default.**
+
+Works with `display`, `backup`, `quarantine` and `purge`, and with other flags (`--yes`, `--exclude-ext`, …):
+
+```sh
+ghost-purge-images display --include-size-variants
+ghost-purge-images purge --include-size-variants --yes
+```
+
+Also cleans unused files under `content/images/size/` (more space freed). Better than deleting the whole `size/` folder by hand.
 
 ## 📋 Changelog
 See [CHANGELOG.md](https://github.com/growblog/ghost-purge-images/blob/master/CHANGELOG.md)
