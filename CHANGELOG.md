@@ -1,5 +1,9 @@
 # 📋 Changelog
 
+## 4.4.1
+
+- Do not follow directory symlinks when listing uploads (Node.js 26 recursive `readdir` does)
+
 ## 4.4.0
 
 - Make `quarantine` crash-safe: copy into the archive, write `manifest.json` after each file, then remove the original
