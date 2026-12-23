@@ -45,7 +45,7 @@ ghost-purge-images purge --yes
 - Theme templates in `content/themes` are read from disk. If that folder is missing or unreadable, destructive commands change nothing.
 - If newsletters, themes, theme files, custom theme settings, snippets, admin settings, users or tags cannot be read, destructive commands change nothing.
 - A missing `content/media` folder is skipped. Images in `content/images` are still checked.
-- By default `content/images/size/` is skipped, so less disk space is freed. Use `--include-size-variants` to clean unused files there too (Ghost recreates them if needed).
+- By default `content/images/size/` is skipped, so less disk space is freed. Use `--include-size-variants` to include unused files there too. Ghost recreates them if needed.
 
 ## 🔑 Keys
 
@@ -238,6 +238,10 @@ Each run creates a new timestamped folder under that parent.
 
 💡 Used by `restore`. Path to one archive folder that contains `manifest.json`.
 
+- ### `force`
+
+💡 Used by `restore`. By default, existing files are left alone. Pass `--force` to overwrite them.
+
 - ### `exclude-ext`
 
 💡 No **default value**, all extensions are included
@@ -250,14 +254,14 @@ You can exclude one or more file extensions. Examples:
 
 💡 **Off by default.**
 
-Works with `display`, `backup`, `quarantine` and `purge`, and with other flags (`--yes`, `--exclude-ext`, …):
+`display` lists unused files under `content/images/size/`. `backup`, `quarantine` and `purge` act on them too. Works with other flags (`--yes`, `--exclude-ext`, …):
 
 ```sh
 ghost-purge-images display --include-size-variants
 ghost-purge-images purge --include-size-variants --yes
 ```
 
-Also cleans unused files under `content/images/size/` (more space freed). Better than deleting the whole `size/` folder by hand.
+This frees more disk space. Prefer it over deleting the whole `size/` folder by hand.
 
 ## 📋 Changelog
 See [CHANGELOG.md](https://github.com/growblog/ghost-purge-images/blob/master/CHANGELOG.md)

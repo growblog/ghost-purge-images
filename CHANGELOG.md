@@ -1,5 +1,10 @@
 # 📋 Changelog
 
+## 4.4.2
+
+- Clarify in the README that `--include-size-variants` lists files with `display` and acts on them with `backup`, `quarantine` and `purge`
+- Document `--force` for `restore`
+
 ## 4.4.1
 
 - Do not follow directory symlinks when listing uploads (Node.js 26 recursive `readdir` does)
